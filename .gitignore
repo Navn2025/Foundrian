@@ -1,0 +1,14 @@
+venv/
+__pycache__/
+*.pyc
+.env
+
+# Runtime artifacts written by ai/main.py — regenerated per run, not source.
+ai/checkpoints.db
+ai/cost_log.json
+ai/research_report.md
+ai/logo.svg
+
+# Runtime artifact written by ai/server/registry.py — the web UI's run
+# registry, regenerated per server run, not source.
+ai/runs.db

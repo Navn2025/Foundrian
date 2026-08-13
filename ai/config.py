@@ -1,0 +1,210 @@
+from pathlib import Path
+
+import aiosqlite
+from dotenv import load_dotenv
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+load_dotenv()
+
+# IMPORTANT: this module must only ever be imported from *inside* a running
+# asyncio event loop — AsyncSqliteSaver's constructor calls
+# asyncio.get_running_loop() and raises RuntimeError if none exists yet.
+# Concretely: every graphs/*.py file does `from config import memory` and
+# compiles at plain module-import time, so the FIRST import of this whole
+# chain (config -> every graph file) must happen after asyncio.run() has
+# already started the loop — i.e. main.py imports chat/config/graphs.
+# startup_graph *locally inside* async def run(), never at the top of the
+# file. Verified live: a plain top-level `import config` before
+# asyncio.run() raises; a local import inside the running coroutine works,
+# including through a full crash -> resume cycle (see the "Persistent
+# checkpointing" note below).
+#
+# Persistent (not in-memory) so a crashed run can resume from its last
+# completed step instead of re-paying for every already-completed LLM call
+# — see main.py's resume-on-startup logic. SQLite chosen over Postgres
+# (whose drivers are already installed, matching the README's intended
+# stack) specifically to avoid needing a real running Postgres instance —
+# this is a local file, zero new services.
+_DB_PATH = Path(__file__).parent / "checkpoints.db"
+
+memory = AsyncSqliteSaver(
+    aiosqlite.connect(str(_DB_PATH)),
+    serde=JsonPlusSerializer(
+        allowed_msgpack_modules=[
+            ("models.requirements", "Requirements"),
+            ("models.enhanced_prompt", "EnhancedPrompt"),
+            ("models.enhanced_prompt", "EnhancedQuery"),
+            ("models.intent", "Intent"),
+            ("models.research_plan", "ResearchPlan"),
+            ("models.research_plan", "ResearchTask"),
+            ("models.execution_plan", "ExecutionPlan"),
+            ("models.execution_plan", "ExecutionGroup"),
+            ("models.execution_plan", "AgentExecution"),
+            ("models.deep_research", "QueryPlan"),
+            ("models.deep_research", "SearchQuery"),
+            ("models.deep_research", "SearchResult"),
+            ("models.deep_research", "WebDocument"),
+            ("models.deep_research", "Evidence"),
+            ("models.deep_research", "KnowledgeGap"),
+            ("models.deep_research", "ResearchAnalysis"),
+            ("models.deep_research", "DiscoveryReport"),
+            ("models.deep_research", "MarketSize"),
+            ("models.deep_research", "InitialFeasibility"),
+            ("models.market_research", "MarketResearchReport"),
+            ("models.business_plan", "BusinessPlan"),
+            ("models.business_plan", "SWOTAnalysis"),
+            ("models.product_plan", "ProductPlan"),
+            ("models.product_plan", "UserStory"),
+            ("models.product_plan", "RoadmapPhase"),
+            ("models.engineering_plan", "EngineeringPlan"),
+            ("models.finance_plan", "FinancePlan"),
+            ("models.finance_plan", "CostItem"),
+            ("models.finance_team", "FinanceBrief"),
+            ("models.finance_team", "FinanceResearchBrief"),
+            ("models.finance_team", "CostAnalysis"),
+            ("models.finance_team", "RevenueScenario"),
+            ("models.finance_team", "RevenueAnalysis"),
+            ("models.finance_team", "PricingTier"),
+            ("models.finance_team", "PricingAnalysis"),
+            ("models.finance_team", "ProfitAndLoss"),
+            ("models.finance_team", "FinancialModel"),
+            ("models.finance_team", "CashFlowMonth"),
+            ("models.finance_team", "CashFlowAnalysis"),
+            ("models.finance_team", "FundingAnalysis"),
+            ("models.finance_team", "ProfitabilityAnalysis"),
+            ("models.finance_team", "FinanceRiskItem"),
+            ("models.finance_team", "FinanceRiskAnalysis"),
+            ("models.finance_team", "FinanceReview"),
+            ("models.business_team", "BusinessAnalysisBrief"),
+            ("models.business_team", "MarketAnalysis"),
+            ("models.business_team", "CompanyAnalysis"),
+            ("models.business_team", "CompetitorProfile"),
+            ("models.business_team", "CompetitorAnalysis"),
+            ("models.business_team", "CustomerPersona"),
+            ("models.business_team", "CustomerAnalysis"),
+            ("models.business_team", "FinancialAnalysis"),
+            ("models.business_team", "SWOTItem"),
+            ("models.business_team", "SWOTReport"),
+            ("models.business_team", "BusinessModelAnalysis"),
+            ("models.business_team", "StrategyPhase"),
+            ("models.business_team", "StrategyAnalysis"),
+            ("models.business_team", "RiskItem"),
+            ("models.business_team", "RiskAnalysis"),
+            ("models.business_team", "BusinessReview"),
+            ("models.engineering_team", "EngineeringBrief"),
+            ("models.engineering_team", "RequirementItem"),
+            ("models.engineering_team", "RequirementAnalysis"),
+            ("models.engineering_team", "ArchitectureComponent"),
+            ("models.engineering_team", "ArchitectureDesign"),
+            ("models.engineering_team", "TechStackChoice"),
+            ("models.engineering_team", "DatabaseEntity"),
+            ("models.engineering_team", "DatabaseIndex"),
+            ("models.engineering_team", "DatabaseDesign"),
+            ("models.engineering_team", "LoadScenario"),
+            ("models.engineering_team", "SystemDesignNotes"),
+            ("models.engineering_team", "APIEndpoint"),
+            ("models.engineering_team", "APIDesign"),
+            ("models.engineering_team", "ThreatModelEntry"),
+            ("models.engineering_team", "SecurityReview"),
+            ("models.engineering_team", "PerformanceReview"),
+            ("models.engineering_team", "TestCase"),
+            ("models.engineering_team", "TestStrategy"),
+            ("models.engineering_team", "DevOpsPlan"),
+            ("models.engineering_team", "ObservabilityPlan"),
+            ("models.engineering_team", "EngineeringReview"),
+            ("models.product_team", "ProductBrief"),
+            ("models.product_team", "ProductResearch"),
+            ("models.product_team", "ProductRequirementItem"),
+            ("models.product_team", "ProductRequirementAnalysis"),
+            ("models.product_team", "UXPersona"),
+            ("models.product_team", "UXAnalysis"),
+            ("models.product_team", "ProductCompetitorProfile"),
+            ("models.product_team", "ProductCompetitorAnalysis"),
+            ("models.product_team", "PRD"),
+            ("models.product_team", "UserStorySet"),
+            ("models.product_team", "MVPScope"),
+            ("models.product_team", "ProductRoadmap"),
+            ("models.product_team", "PrioritizedFeature"),
+            ("models.product_team", "PrioritizationPlan"),
+            ("models.product_team", "ProductReview"),
+            ("models.growth_plan", "GrowthPlan"),
+            ("models.growth_team", "GrowthBrief"),
+            ("models.growth_team", "GrowthResearch"),
+            ("models.growth_team", "BrandingAnalysis"),
+            ("models.growth_team", "ChannelRecommendation"),
+            ("models.growth_team", "MarketingAnalysis"),
+            ("models.growth_team", "TopicCluster"),
+            ("models.growth_team", "SEOAnalysis"),
+            ("models.growth_team", "ContentAnalysis"),
+            ("models.growth_team", "PaidCampaign"),
+            ("models.growth_team", "PaidAcquisitionAnalysis"),
+            ("models.growth_team", "SocialMediaAnalysis"),
+            ("models.growth_team", "EmailCRMAnalysis"),
+            ("models.growth_team", "LaunchStrategyAnalysis"),
+            ("models.growth_team", "FunnelStage"),
+            ("models.growth_team", "GrowthAnalyticsAnalysis"),
+            ("models.growth_team", "Experiment"),
+            ("models.growth_team", "ExperimentationAnalysis"),
+            ("models.growth_team", "GrowthReview"),
+            ("models.investor_plan", "InvestorPlan"),
+            ("models.investor_team", "InvestorBrief"),
+            ("models.investor_team", "InvestorResearch"),
+            ("models.investor_team", "InvestorProfile"),
+            ("models.investor_team", "InvestorTargetAnalysis"),
+            ("models.investor_team", "UseOfFundsItem"),
+            ("models.investor_team", "FundingStrategyAnalysis"),
+            ("models.investor_team", "ValuationApproach"),
+            ("models.investor_team", "ValuationAnalysis"),
+            ("models.investor_team", "ExecutiveSummaryAnalysis"),
+            ("models.investor_team", "PitchDeckSlide"),
+            ("models.investor_team", "PitchDeckAnalysis"),
+            ("models.investor_team", "FundingStoryAnalysis"),
+            ("models.investor_team", "QAPair"),
+            ("models.investor_team", "InvestorQAAnalysis"),
+            ("models.investor_team", "DiligenceItem"),
+            ("models.investor_team", "DiligenceAnalysis"),
+            ("models.investor_team", "CapTableEntry"),
+            ("models.investor_team", "CapTableAnalysis"),
+            ("models.investor_team", "TermSheetTerm"),
+            ("models.investor_team", "TermSheetAnalysis"),
+            ("models.investor_team", "InvestorReview"),
+            ("models.quality", "Contradiction"),
+            ("models.quality", "ConsistencyReport"),
+            ("models.quality", "UnsupportedClaim"),
+            ("models.quality", "GroundingReport"),
+            ("models.quality", "OutputValidationIssue"),
+            ("models.quality", "OutputValidationReport"),
+            ("models.quality", "QualityDecision"),
+            ("models.cost", "AgentCostEntry"),
+            ("models.cost", "ModelCostSummary"),
+            ("models.cost", "CostReport"),
+            ("models.naming", "NameCandidate"),
+            ("models.naming", "NameSuggestions"),
+            ("models.naming", "NameConflictFinding"),
+            ("models.naming", "NameValidationResult"),
+            ("models.ui_team", "UIBrief"),
+            ("models.ui_team", "ScreenFlow"),
+            ("models.ui_team", "UXPlan"),
+            ("models.ui_team", "ChangeRequest"),
+            ("models.ui_team", "UISpecification"),
+            ("models.ui_team", "ColorToken"),
+            ("models.ui_team", "UIDesign"),
+            ("models.ui_team", "AssetItem"),
+            ("models.ui_team", "AssetManifest"),
+            ("models.ui_team", "UIAssembly"),
+            ("models.ui_team", "RenderedPage"),
+            ("models.ui_team", "RenderedPages"),
+            ("models.ui_team", "ResponsiveReview"),
+            ("models.ui_team", "AccessibilityReview"),
+            ("models.ui_team", "UIReview"),
+            ("models.ui_plan", "UIPlan"),
+        ]
+    )
+)
+
+config = {
+    "configurable": {
+        "thread_id": "startup-1"
+    }
+}

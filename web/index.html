@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Build your startup with an AI co-founder." />
+    <meta name="theme-color" content="#f9f1df" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1a241d" media="(prefers-color-scheme: dark)" />
+    <title>Foundrian</title>
+    <script>
+      // Resolve the theme before first paint so there is no flash. Mirrors
+      // readChoice() in src/lib/theme.ts — keep the storage key in sync.
+      (function () {
+        try {
+          var stored = localStorage.getItem("foundrian-theme");
+          var choice = stored === "light" || stored === "dark" ? stored : null;
+          var resolved =
+            choice || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          document.documentElement.dataset.theme = resolved;
+        } catch (e) {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

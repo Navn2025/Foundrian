@@ -1,0 +1,303 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Fonts
+   ---------------------------------------------------------------------------
+   The five display/UI faces are commercial and are NOT bundled. The
+   @font-face declarations are generated at dev/build time by the
+   `foundrian-fonts` plugin in vite.config.ts, from whatever .woff2 files are
+   actually present in public/fonts — so a face that hasn't been added yet is
+   simply never declared, and its stack falls through to a close free/system
+   equivalent instead of erroring.
+
+     public/fonts/LaObrige.woff2    -> high-contrast serif    (hero, names)
+     public/fonts/BrixDisplay.woff2 -> sturdy serif           (subheads, questions)
+     public/fonts/Umberto.woff2     -> geometric sans, tight  (labels, eyebrows)
+     public/fonts/Amenti.woff2      -> geometric sans         (body, UI)
+     public/fonts/Gondens.woff2     -> condensed display      (big numerals)
+--------------------------------------------------------------------------- */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---------------------------------------------------------------------------
+   Tokens — LIGHT is the default definition; dark overrides the same names
+   further down, so every utility swaps at runtime with no `dark:` variants.
+   Palette anchors: #3E6B4A #6F9A73 #F9F1DF #E2CFA9 #2A3B2F
+--------------------------------------------------------------------------- */
+
+@theme {
+  --font-display: "La Obrige", "Playfair Display", Didot, "Bodoni MT", "Big Caslon", Georgia, serif;
+  --font-secondary: "Brix Display", Fraunces, Recoleta, Bitter, Georgia, serif;
+  --font-label: "Umberto", Archivo, "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Amenti", Futura, "Century Gothic", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-numeric: "Gondens", Oswald, "Arial Narrow", Impact, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  /* surfaces */
+  --color-bg: #f9f1df;
+  --color-surface: #fffbf2;
+  --color-surface-2: #f2e8d2;
+  --color-surface-3: #eadfc5;
+  --color-border: #e2cfa9;
+  --color-border-soft: #cdb98f;
+
+  /* ink */
+  --color-text: #2a3b2f;
+  --color-text-dim: #4f6353;
+  --color-text-faint: #586a5c;
+  --color-ink: #f9f1df; /* text ON an accent fill */
+
+  /* brand */
+  --color-accent: #3e6b4a;
+  --color-accent-deep: #2f5439;
+  --color-accent-soft: #6f9a73;
+  --color-sand: #e2cfa9;
+  --color-on-sand: #2a3b2f;
+
+  /* hero band — a solid forest field in both themes, so the landing page
+     opens on contrast instead of a sea of cream */
+  --color-hero: #2a3b2f;
+  --color-hero-ink: #f9f1df;
+  --color-hero-dim: #bcc7b4;
+  --color-hero-card: #fffbf2;
+  --color-hero-card-ink: #2a3b2f;
+  --color-hero-card-dim: #586a5c;
+
+  /* semantic */
+  --color-ok: #2f6b45;
+  --color-warn: #7a5a18;
+  --color-err: #9e3535;
+
+  /* the eleven pipeline stages, in GROUP_ORDER */
+  --color-stage-idea: #5c7326;
+  --color-stage-naming: #7a4a85;
+  --color-stage-research: #1f6b62;
+  --color-stage-business: #4a529e;
+  --color-stage-product: #8f4a3c;
+  --color-stage-engineering: #3b5f84;
+  --color-stage-finance: #3e6b4a;
+  --color-stage-growth: #a34455;
+  --color-stage-investor: #7a5a18;
+  --color-stage-quality: #2a6480;
+  --color-stage-ui: #a8531f;
+
+  --shadow-card: 0 1px 2px rgb(42 59 47 / 0.06), 0 8px 24px -12px rgb(42 59 47 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(42 59 47 / 0.08), 0 16px 40px -16px rgb(42 59 47 / 0.28);
+}
+
+/* --- DARK ---------------------------------------------------------------- */
+
+@layer base {
+  :root[data-theme="dark"] {
+    --color-bg: #1a241d;
+    --color-surface: #2a3b2f;
+    --color-surface-2: #33463a;
+    --color-surface-3: #3d5244;
+    --color-border: #384c3e;
+    --color-border-soft: #4a6250;
+
+    --color-text: #f9f1df;
+    --color-text-dim: #aebba6;
+    --color-text-faint: #a2b09a;
+    --color-ink: #16201a;
+
+    --color-accent: #8cb88f;
+    --color-accent-deep: #6f9a73;
+    --color-accent-soft: #6f9a73;
+    --color-sand: #e2cfa9;
+    --color-on-sand: #2a3b2f;
+
+    /* The band keeps its forest field; only the card inside has to lift off
+       the darker canvas rather than off a pale one. */
+    --color-hero-card: #33463a;
+    --color-hero-card-ink: #f9f1df;
+    --color-hero-card-dim: #a2b09a;
+
+    --color-ok: #7fcf97;
+    --color-warn: #e8c97a;
+    --color-err: #efa3a3;
+
+    --color-stage-idea: #c5de93;
+    --color-stage-naming: #cdaed8;
+    --color-stage-research: #93d3c9;
+    --color-stage-business: #aeb4e2;
+    --color-stage-product: #e0ae8c;
+    --color-stage-engineering: #a3bfdb;
+    --color-stage-finance: #7fcf97;
+    --color-stage-growth: #e4a4af;
+    --color-stage-investor: #e2cfa9;
+    --color-stage-quality: #96cde0;
+    --color-stage-ui: #edbe96;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 16px 40px -16px rgb(0 0 0 / 0.6);
+  }
+}
+
+/* --- base ---------------------------------------------------------------- */
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    /* Barely there on purpose — a visible gradient band across the top is
+       the fastest way to make a page look generated rather than designed. */
+    background-image: radial-gradient(
+      ellipse 90% 55% at 15% -10%,
+      color-mix(in oklab, var(--color-accent) 7%, transparent),
+      transparent 70%
+    );
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--color-accent) 30%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--color-text) 18%, transparent);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--color-text) 32%, transparent);
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+/* --- motion -------------------------------------------------------------- */
+
+@layer utilities {
+  /* La Obrige carries its character in the discretionary ligatures and
+     swashes. They earn their keep at display sizes only — below ~24px the
+     joined letterforms start costing more legibility than they buy. */
+  .swash {
+    font-feature-settings: "dlig" 1, "swsh" 1, "calt" 1, "liga" 1;
+  }
+
+  /* Editable text: keep the serif, drop the joins so the caret lands where
+     the user expects it to. */
+  .no-swash {
+    font-feature-settings: "dlig" 0, "swsh" 0;
+    font-variant-ligatures: none;
+  }
+
+  .font-eyebrow {
+    font-family: var(--font-label);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-weight: 700;
+  }
+
+  .grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.5;
+    background-image: radial-gradient(color-mix(in oklab, var(--color-text) 7%, transparent) 0.5px, transparent 0.5px);
+    background-size: 4px 4px;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .animate-rise {
+    animation: rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(200%);
+    }
+  }
+  .animate-sweep {
+    animation: sweep 1.9s ease-in-out infinite;
+  }
+
+  @keyframes halo {
+    0%,
+    100% {
+      opacity: 0.85;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.25;
+      transform: scale(1.9);
+    }
+  }
+  .animate-halo {
+    animation: halo 2s ease-in-out infinite;
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+  .animate-shimmer {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--color-text) 8%, transparent),
+      transparent
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
