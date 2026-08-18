@@ -357,9 +357,9 @@ Produce a ProductPlan:
   next, so do not add or drop items at this step.
 - roadmap: from the Roadmap Agent's phases.
 
-This plan should read as a substantive report of 3+ printed pages.
+This plan should read as a substantive report of 5 printed pages.
 ProductPlan only has one true prose field — summary — so most of that
-depth lives there: several paragraphs (400-600+ words) covering the
+depth lives there: several paragraphs (900-1,300 words) covering the
 product strategy, why this MVP scope was chosen over the alternatives
 considered upstream, how the roadmap phases build on each other, and the
 Prioritization framework's reasoning in real depth, not a one-line recap.

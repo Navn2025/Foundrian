@@ -471,7 +471,7 @@ Plan, and the Review.
 Produce an EngineeringPlan: architecture overview, tech stack, database
 design, API design, and security considerations.
 
-This plan should read as a substantive report of 3+ printed pages.
+This plan should read as a substantive report of 5 printed pages.
 architecture_overview, database_design, api_design, and summary should
 each be several paragraphs of real engineering detail — not a one-line
 recap of the upstream artifact, but an explanation of the actual design:

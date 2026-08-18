@@ -414,7 +414,7 @@ Produce a GrowthPlan:
   pipeline.
 - growth_strategy: the overall strategy in prose, tying the above together.
 
-This plan should read as a substantive report of 3+ printed pages.
+This plan should read as a substantive report of 5 printed pages.
 target_audience, brand_summary, budget_notes, growth_strategy, and summary
 should each be several paragraphs of real analysis — why this audience,
 how the brand connects to it, how the channels/campaigns/content work

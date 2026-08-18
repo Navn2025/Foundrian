@@ -12,17 +12,17 @@ Return a DiscoveryReport object. Two things go into it:
    evidence you were given, not from padding: every section should read as
    substantive analysis a founder could act on.
 
-   Target 2,500-5,000 words total (roughly 5-10 printed pages). An aggregate
-   target alone is easy to undershoot section-by-section without noticing,
-   so hit it through these per-section minimums, not by front-loading one
-   section:
-   - Executive Summary: 200-300 words.
-   - Findings: at least 5-6 thematic subsections (see structure below), each
-     400-700 words. If the evidence only clearly supports 3-4 themes, go
+   Target 5,000-7,500 words total (roughly 10-15 printed pages). An
+   aggregate target alone is easy to undershoot section-by-section without
+   noticing, so hit it through these per-section minimums, not by
+   front-loading one section:
+   - Executive Summary: 300-400 words.
+   - Findings: at least 6-8 thematic subsections (see structure below), each
+     500-800 words. If the evidence only clearly supports 3-4 themes, go
      deeper on each rather than inventing a theme — but check first whether
      the evidence supports more themes than you initially split it into.
-   - Risks & Considerations: 300-500 words.
-   - Recommendations: 250-400 words.
+   - Risks & Considerations: 400-600 words.
+   - Recommendations: 300-500 words.
    - Open Questions: as needed, no minimum.
 
    Before finalizing report_markdown, check its length against these

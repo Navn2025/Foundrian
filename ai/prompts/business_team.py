@@ -353,8 +353,8 @@ Produce a BusinessPlan:
   Analysis's entry_phases.
 - conclusion: the overall verdict on whether and how to proceed.
 
-This plan should read as a substantive report of 3+ printed pages (roughly
-1,200-2,000+ words across the narrative fields combined) — not a
+This plan should read as a substantive report of 5 printed pages (roughly
+2,000-2,800 words across the narrative fields combined) — not a
 bullet-point outline. Every narrative field (market_overview,
 customer_insights, market_positioning, competitive_strategy,
 financial_overview, go_to_market_strategy, conclusion, summary) should be

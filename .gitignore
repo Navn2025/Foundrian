@@ -8,7 +8,10 @@ ai/checkpoints.db
 ai/cost_log.json
 ai/research_report.md
 ai/logo.svg
-
+.claude/
+.vscode/
+.pytest_cache/
+deep_research/
 # Runtime artifact written by ai/server/registry.py — the web UI's run
 # registry, regenerated per server run, not source.
 ai/runs.db

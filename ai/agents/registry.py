@@ -243,41 +243,45 @@ from prompts.ui_team import (
     UX_PLANNER_PROMPT,
 )
 
-# --- Model routing: everything on one low-budget model ---
+# --- Model routing: four tiers by role ---
 #
-# Per the user's explicit call: every tier must stay at or under $0.50 per
-# 1M output tokens, cost over depth. The old 4-tier spread (gpt-5-nano /
-# gpt-5-mini / gemini-3.1-flash-lite / gpt-5.4-mini) priced its two
-# heaviest tiers at $2.00/1M and $4.50/1M output — both well over budget —
-# so all four OpenAI/Google tiers below collapse onto the same model
-# rather than reintroducing a pricier one for "just this tier."
+# Restored from a single shared low-budget model (gpt-4.1-nano, every tier
+# collapsed onto it) after that collapse measurably thinned two things:
+# the research/Discovery Report synthesis (LONGCTX_MODEL) and the six team
+# *_report_agent's final Plan synthesis (moved from AGENT_MODEL to
+# FINAL_MODEL — see the report/reviser call sites below). Per the user's
+# explicit call this trades the old $0.50/1M-output ceiling for depth on
+# exactly those two things; router/extraction agents stay on a cheap nano
+# tier either way since they're flat-field routing decisions, not prose
+# synthesis, and were never the actual complaint.
 #
-# gpt-4.1-nano: $0.10/1M input, $0.40/1M output — confirmed via
-# litellm.cost_per_token('openai/gpt-4.1-nano', ...), under the $0.50/1M
-# ceiling. Not a reasoning model (unlike the gpt-5-family models this
-# replaced), so none of these settings carry openai_reasoning_effort —
-# that parameter doesn't apply here and the whole "hidden reasoning
-# tokens" cost trap the old tiers were tuned around doesn't exist on this
-# model. Real, expected tradeoff: gpt-4.1-nano is a materially weaker
-# model than what LONGCTX_MODEL/FINAL_MODEL used to run on, so multi-plan
-# synthesis (DiscoveryReport, cross-team Review/Quality) and the
-# HTML Generator's markup output are the spots most likely to show it —
-# watch those first if quality regresses.
-#
-# Tier names are kept distinct (not collapsed into one constant) because
-# they still document a real ROLE distinction — routing/extraction vs.
-# single-team analysis vs. long-document synthesis vs. cross-team
-# gate — even though every one of them now runs on the identical model.
-CHEAP_MODEL = 'openai:gpt-4.1-nano'
-
-ROUTER_MODEL = CHEAP_MODEL
-AGENT_MODEL = CHEAP_MODEL
-LONGCTX_MODEL = CHEAP_MODEL
-FINAL_MODEL = CHEAP_MODEL
+# ROUTER_MODEL: routing/extraction only (Requirements, *_Brief scoping,
+# QueryPlan, ExecutionPlan, NameAnswer) — flat fields, no long-form
+# reasoning needed.
+ROUTER_MODEL = 'openai:gpt-5-nano'
+# AGENT_MODEL: single-team analyst agents (MarketAnalysis, CostAnalysis,
+# etc.) and each team's Review gate — real single-purpose reasoning over
+# one team's brief, not the final deliverable itself.
+AGENT_MODEL = 'openai:gpt-5-mini'
+# LONGCTX_MODEL: long-document synthesis over scraped/searched external
+# text or multiple upstream plans (MarketResearchReport, ResearchAnalysis,
+# DiscoveryReport, and every team's *_research_agent that reads prior
+# teams' plans in full) — the tier behind the "research reports aren't
+# proper" complaint.
+LONGCTX_MODEL = 'google:gemini-3.1-flash-lite'
+# FINAL_MODEL: the six team *_report_agent's (final Plan synthesis per
+# team) and their *_plan_reviser_agent rework counterparts, plus the
+# cross-team Quality/Consistency/Grounding gate, name_validation_agent,
+# and html_generator_agent — the highest-stakes single call per team, and
+# the tier behind the "business reports aren't elaborated" complaint. All
+# six team reports share this one tier (not six distinct models) since
+# they're structurally the same job — synthesize that team's Plan from its
+# own analyst outputs — with no team-specific reason to diverge.
+FINAL_MODEL = 'openai:gpt-5.4-mini'
 
 # Deliberately narrow re-introduction of Groq, per the user's earlier
-# explicit request — NOT a tier every CHEAP_MODEL-shaped agent gets moved
-# to. The account's Groq tier caps at 8000 TPM (tokens per minute), shared
+# explicit request — NOT a tier every small-schema agent gets moved to.
+# The account's Groq tier caps at 8000 TPM (tokens per minute), shared
 # across every call to the model within the same rolling minute, not
 # per-request — two live 413s in this account's history came from agents
 # that either read a lot of upstream context on their own
@@ -287,31 +291,47 @@ FINAL_MODEL = CHEAP_MODEL
 # upstream artifacts) AND called at most once per run (never racing
 # another Groq call for the same minute's budget) are safe here: see the
 # three call sites below (launch_strategy_agent, funding_story_agent,
-# suggest_design_changes_agent). Already under the $0.50/1M ceiling
-# ($0.30/1M output), so it stays as-is rather than moving to CHEAP_MODEL
-# too. Do not widen this without checking both properties hold for the new
-# agent, not just its output schema shape.
+# suggest_design_changes_agent). Untouched by the ROUTER/AGENT/LONGCTX/
+# FINAL tier changes above — this is a separate, narrower carve-out. Do
+# not widen this without checking both properties hold for the new agent,
+# not just its output schema shape.
 GROQ_SMALL_MODEL = 'groq:openai/gpt-oss-20b'
 
-# One shared settings object for every CHEAP_MODEL agent — max_tokens is a
-# ceiling, not a target, so sizing it for the biggest default (non
-# -overridden) need (DiscoveryReport-class long-document synthesis) costs
-# nothing extra for the many small-schema agents (routing Briefs, single
-# analyst fields) that never approach it; actual cost is driven by tokens
-# actually generated, not the cap. REPORT_DEPTH_SETTINGS below overrides
-# this per-call-site for the agents that need to write long enough to hit
-# the report-length target.
+# One shared settings object per tier — max_tokens is a ceiling, not a
+# target, so sizing it for the biggest default (non-overridden) need
+# (DiscoveryReport-class long-document synthesis) costs nothing extra for
+# the many small-schema agents (routing Briefs, single analyst fields)
+# that never approach it; actual cost is driven by tokens actually
+# generated, not the cap. REPORT_DEPTH_SETTINGS below overrides this
+# per-call-site for the agents that need to write long enough to hit the
+# report-length target.
 _MODEL_SETTINGS = {
-    CHEAP_MODEL: ModelSettings(max_tokens=16384),
+    ROUTER_MODEL: ModelSettings(max_tokens=16384),
+    AGENT_MODEL: ModelSettings(max_tokens=16384),
+    LONGCTX_MODEL: ModelSettings(max_tokens=16384),
+    FINAL_MODEL: ModelSettings(max_tokens=16384),
     GROQ_SMALL_MODEL: ModelSettings(max_tokens=4096),
 }
 
-# Per-agent override, not a separate tier: same CHEAP_MODEL, just more
-# output headroom for the 6 team *_report_agent's and their 6
-# *_plan_reviser_agent counterparts below, so a Quality-driven rework
-# can't silently shrink a plan back under the report-length target set in
-# prompts/report_synthesis.py and mirrored across the team report prompts.
+# Per-agent override, not a separate tier: same FINAL_MODEL these agents
+# already run on, just an explicit floor on output headroom for the 6
+# team *_report_agent's and their 6 *_plan_reviser_agent counterparts
+# below, so a Quality-driven rework can't silently shrink a plan back
+# under the 5-printed-page target set across the team report prompts
+# (prompts/business_team.py, product_team.py, engineering_team.py,
+# finance_team.py, growth_team.py, investor_team.py).
 REPORT_DEPTH_SETTINGS = ModelSettings(max_tokens=16384)
+
+# report_writer_agent (DiscoveryReport) alone, below — its 10-15 printed
+# page / 5,000-7,500 word target (prompts/report_synthesis.py) is roughly
+# 2-3x every other tier's need, so it gets its own explicit ceiling rather
+# than raising the shared _MODEL_SETTINGS default (and every small-schema
+# agent's headroom) just for this one call site. ~7,500 words of
+# report_markdown alone runs ~11-13k tokens, plus the structured fields
+# (competitors, industry_trends, regulations, opportunities, risks, etc.)
+# that repeat the same findings in a different shape — 24576 leaves real
+# margin above that so a long run doesn't get cut off mid-section.
+RESEARCH_DEPTH_SETTINGS = ModelSettings(max_tokens=24576)
 
 
 def _quota_exhausted(exc: ModelHTTPError) -> bool:
@@ -415,12 +435,12 @@ def _make_agent(output_type, system_prompt, model=FINAL_MODEL, name=None, settin
             # tool call" -> "Exceeded maximum output retries (1)", a hard
             # crash on the model's first malformed structured-output
             # attempt. Raised from 3 to 5 after the same "Exceeded maximum
-            # output retries" crash recurred live on gpt-4.1-nano (a real,
-            # not hypothetical, consequence of every tier now running on a
-            # smaller/weaker model per the user's explicit low-budget call —
-            # see the model-routing block above) — a weaker model needs more
-            # self-correction attempts to land a nested schema, not fewer.
-            # Applied to every agent, not just the large ones — cheap to
+            # output retries" crash recurred live on gpt-4.1-nano, back when
+            # every tier ran on that one model — a weaker model needs more
+            # self-correction attempts to land a nested schema, not fewer,
+            # and ROUTER_MODEL is still a nano-class model today, so the
+            # risk hasn't fully gone away. Applied to every agent, not just
+            # the large ones — cheap to
             # raise (only costs extra attempts when actually needed), and
             # any schema can have an occasional off attempt.
             retries={"output": 5},
@@ -460,10 +480,11 @@ query_planner_agent = _make_agent(QueryPlan, QUERY_PLANNER_PROMPT, model=ROUTER_
 # market_research_agent/research_analysis_agent/report_writer_agent all
 # synthesize large amounts of scraped/searched external text —
 # LONGCTX_MODEL. report_writer_agent (DiscoveryReport) is the largest
-# schema in this codebase.
+# schema in this codebase and the only one with an explicit page target,
+# so it alone gets RESEARCH_DEPTH_SETTINGS instead of the tier default.
 market_research_agent = _make_agent(MarketResearchReport, MARKET_RESEARCH_PROMPT, model=LONGCTX_MODEL)
 research_analysis_agent = _make_agent(ResearchAnalysis, RESEARCH_ANALYSIS_PROMPT, model=LONGCTX_MODEL)
-report_writer_agent = _make_agent(DiscoveryReport, REPORT_SYNTHESIS_PROMPT, model=LONGCTX_MODEL)
+report_writer_agent = _make_agent(DiscoveryReport, REPORT_SYNTHESIS_PROMPT, model=LONGCTX_MODEL, settings=RESEARCH_DEPTH_SETTINGS)
 
 # --- Business Manager team ---
 # Orchestrator is Brief generation from the objective + Discovery Report —
@@ -483,21 +504,14 @@ swot_analyst_agent = _make_agent(SWOTReport, SWOT_ANALYST_PROMPT, model=AGENT_MO
 business_model_analyst_agent = _make_agent(BusinessModelAnalysis, BUSINESS_MODEL_ANALYST_PROMPT, model=AGENT_MODEL)
 strategy_analyst_agent = _make_agent(StrategyAnalysis, STRATEGY_ANALYST_PROMPT, model=AGENT_MODEL)
 risk_analyst_agent = _make_agent(RiskAnalysis, RISK_ANALYST_PROMPT, model=AGENT_MODEL)
-# Review/Report are this team's quality gate and final synthesis —
-# FINAL_MODEL (the default).
-# Review/Report agents across every team (14 total) are on AGENT_MODEL, not
-# FINAL_MODEL — a deliberate budget call, not a quality/schema one. Report
-# agents synthesize a whole team's Plan (long output — the biggest single
-# cost driver in this file: at FINAL_MODEL's $4.50/M output rate, just
-# these 14 agents priced out to an estimated $0.18-0.25/run on their own,
-# blowing the user's explicit ~₹10-15/run target before the other 3 tiers
-# added anything). AGENT_MODEL's output rate ($2.00/M) is still a real
-# reasoning model, just not the most expensive one. The Quality layer
-# below (which reads all six finished plans and makes the actual
-# pass/rework call) keeps FINAL_MODEL — that's the one gate worth paying
-# the premium for.
+# Review is this team's internal quality gate (per-team QA over the
+# analyst outputs above) — AGENT_MODEL, same tier as the analysts it's
+# checking. Report is the actual deliverable — the whole team's Plan,
+# synthesized into the long-form document the founder reads — so it gets
+# FINAL_MODEL, same tier as the cross-team Quality gate and the other five
+# team reports below (see the model-routing block's FINAL_MODEL note).
 business_review_agent = _make_agent(BusinessReview, BUSINESS_REVIEW_PROMPT, model=AGENT_MODEL)
-business_report_agent = _make_agent(BusinessPlan, BUSINESS_REPORT_PROMPT, model=AGENT_MODEL, settings=REPORT_DEPTH_SETTINGS)
+business_report_agent = _make_agent(BusinessPlan, BUSINESS_REPORT_PROMPT, model=FINAL_MODEL, settings=REPORT_DEPTH_SETTINGS)
 
 # --- Product Manager team ---
 product_orchestrator_agent = _make_agent(ProductBrief, PRODUCT_ORCHESTRATOR_PROMPT, model=ROUTER_MODEL)
@@ -513,7 +527,7 @@ mvp_agent = _make_agent(MVPScope, MVP_AGENT_PROMPT, model=AGENT_MODEL)
 roadmap_agent = _make_agent(ProductRoadmap, ROADMAP_AGENT_PROMPT, model=AGENT_MODEL)
 prioritization_agent = _make_agent(PrioritizationPlan, PRIORITIZATION_AGENT_PROMPT, model=AGENT_MODEL)
 product_review_agent = _make_agent(ProductReview, PRODUCT_REVIEW_PROMPT, model=AGENT_MODEL)
-product_report_agent = _make_agent(ProductPlan, PRODUCT_REPORT_PROMPT, model=AGENT_MODEL, settings=REPORT_DEPTH_SETTINGS)
+product_report_agent = _make_agent(ProductPlan, PRODUCT_REPORT_PROMPT, model=FINAL_MODEL, settings=REPORT_DEPTH_SETTINGS)
 
 # --- Engineering Manager team ---
 engineering_orchestrator_agent = _make_agent(EngineeringBrief, ENGINEERING_ORCHESTRATOR_PROMPT, model=ROUTER_MODEL)
@@ -529,7 +543,7 @@ testing_agent = _make_agent(TestStrategy, TESTING_AGENT_PROMPT, model=AGENT_MODE
 devops_agent = _make_agent(DevOpsPlan, DEVOPS_AGENT_PROMPT, model=AGENT_MODEL)
 observability_agent = _make_agent(ObservabilityPlan, OBSERVABILITY_AGENT_PROMPT, model=AGENT_MODEL)
 engineering_review_agent = _make_agent(EngineeringReview, ENGINEERING_REVIEW_PROMPT, model=AGENT_MODEL)
-engineering_report_agent = _make_agent(EngineeringPlan, ENGINEERING_REPORT_PROMPT, model=AGENT_MODEL, settings=REPORT_DEPTH_SETTINGS)
+engineering_report_agent = _make_agent(EngineeringPlan, ENGINEERING_REPORT_PROMPT, model=FINAL_MODEL, settings=REPORT_DEPTH_SETTINGS)
 
 # --- Finance Manager team ---
 finance_orchestrator_agent = _make_agent(FinanceBrief, FINANCE_ORCHESTRATOR_PROMPT, model=ROUTER_MODEL)
@@ -545,7 +559,7 @@ funding_agent = _make_agent(FundingAnalysis, FUNDING_AGENT_PROMPT, model=AGENT_M
 profitability_agent = _make_agent(ProfitabilityAnalysis, PROFITABILITY_AGENT_PROMPT, model=AGENT_MODEL)
 finance_risk_agent = _make_agent(FinanceRiskAnalysis, FINANCE_RISK_PROMPT, model=AGENT_MODEL)
 finance_review_agent = _make_agent(FinanceReview, FINANCE_REVIEW_PROMPT, model=AGENT_MODEL)
-finance_report_agent = _make_agent(FinancePlan, FINANCE_REPORT_PROMPT, model=AGENT_MODEL, settings=REPORT_DEPTH_SETTINGS)
+finance_report_agent = _make_agent(FinancePlan, FINANCE_REPORT_PROMPT, model=FINAL_MODEL, settings=REPORT_DEPTH_SETTINGS)
 
 # --- Growth Manager team ---
 # Runs last, after Business/Product/Engineering/Finance.
@@ -569,7 +583,7 @@ launch_strategy_agent = _make_agent(LaunchStrategyAnalysis, LAUNCH_STRATEGY_AGEN
 growth_analytics_agent = _make_agent(GrowthAnalyticsAnalysis, GROWTH_ANALYTICS_AGENT_PROMPT, model=AGENT_MODEL)
 experimentation_agent = _make_agent(ExperimentationAnalysis, EXPERIMENTATION_AGENT_PROMPT, model=AGENT_MODEL)
 growth_review_agent = _make_agent(GrowthReview, GROWTH_REVIEW_PROMPT, model=AGENT_MODEL)
-growth_report_agent = _make_agent(GrowthPlan, GROWTH_REPORT_PROMPT, model=AGENT_MODEL, settings=REPORT_DEPTH_SETTINGS)
+growth_report_agent = _make_agent(GrowthPlan, GROWTH_REPORT_PROMPT, model=FINAL_MODEL, settings=REPORT_DEPTH_SETTINGS)
 
 # --- Investor Manager team ---
 # Runs last, after Business/Product/Engineering/Finance/Growth.
@@ -596,7 +610,7 @@ due_diligence_agent = _make_agent(DiligenceAnalysis, DUE_DILIGENCE_PROMPT, model
 cap_table_agent = _make_agent(CapTableAnalysis, CAP_TABLE_PROMPT, model=AGENT_MODEL)
 term_sheet_agent = _make_agent(TermSheetAnalysis, TERM_SHEET_PROMPT, model=AGENT_MODEL)
 investor_review_agent = _make_agent(InvestorReview, INVESTOR_REVIEW_PROMPT, model=AGENT_MODEL)
-investor_report_agent = _make_agent(InvestorPlan, INVESTOR_REPORT_PROMPT, model=AGENT_MODEL, settings=REPORT_DEPTH_SETTINGS)
+investor_report_agent = _make_agent(InvestorPlan, INVESTOR_REPORT_PROMPT, model=FINAL_MODEL, settings=REPORT_DEPTH_SETTINGS)
 
 # --- Quality & Review layer ---
 # Runs after all six execution teams. No per-objective Orchestrator/Brief
@@ -614,15 +628,16 @@ quality_reviewer_agent = _make_agent(QualityDecision, QUALITY_REVIEWER_PROMPT)
 # team's original upstream analyses, so a single flagged field costs one
 # call instead of rerunning that team's whole 10-14-agent subgraph.
 # Same long-output shape as the *_report_agent it's patching (regenerates
-# a whole Plan), so it gets the same REPORT_DEPTH_SETTINGS override as
-# those — a rework must not silently shrink a plan back under the 3+ page
-# depth the user asked for while "fixing" one flagged field.
-business_plan_reviser_agent = _make_agent(BusinessPlan, BUSINESS_PLAN_REWORK_PROMPT, model=AGENT_MODEL, name="BusinessPlanRework", settings=REPORT_DEPTH_SETTINGS)
-product_plan_reviser_agent = _make_agent(ProductPlan, PRODUCT_PLAN_REWORK_PROMPT, model=AGENT_MODEL, name="ProductPlanRework", settings=REPORT_DEPTH_SETTINGS)
-engineering_plan_reviser_agent = _make_agent(EngineeringPlan, ENGINEERING_PLAN_REWORK_PROMPT, model=AGENT_MODEL, name="EngineeringPlanRework", settings=REPORT_DEPTH_SETTINGS)
-finance_plan_reviser_agent = _make_agent(FinancePlan, FINANCE_PLAN_REWORK_PROMPT, model=AGENT_MODEL, name="FinancePlanRework", settings=REPORT_DEPTH_SETTINGS)
-growth_plan_reviser_agent = _make_agent(GrowthPlan, GROWTH_PLAN_REWORK_PROMPT, model=AGENT_MODEL, name="GrowthPlanRework", settings=REPORT_DEPTH_SETTINGS)
-investor_plan_reviser_agent = _make_agent(InvestorPlan, INVESTOR_PLAN_REWORK_PROMPT, model=AGENT_MODEL, name="InvestorPlanRework", settings=REPORT_DEPTH_SETTINGS)
+# a whole Plan), so it gets the same FINAL_MODEL + REPORT_DEPTH_SETTINGS
+# pairing as those — a rework must not silently shrink a plan back under
+# the 3+ page depth the user asked for, or drop back to a weaker model,
+# while "fixing" one flagged field.
+business_plan_reviser_agent = _make_agent(BusinessPlan, BUSINESS_PLAN_REWORK_PROMPT, model=FINAL_MODEL, name="BusinessPlanRework", settings=REPORT_DEPTH_SETTINGS)
+product_plan_reviser_agent = _make_agent(ProductPlan, PRODUCT_PLAN_REWORK_PROMPT, model=FINAL_MODEL, name="ProductPlanRework", settings=REPORT_DEPTH_SETTINGS)
+engineering_plan_reviser_agent = _make_agent(EngineeringPlan, ENGINEERING_PLAN_REWORK_PROMPT, model=FINAL_MODEL, name="EngineeringPlanRework", settings=REPORT_DEPTH_SETTINGS)
+finance_plan_reviser_agent = _make_agent(FinancePlan, FINANCE_PLAN_REWORK_PROMPT, model=FINAL_MODEL, name="FinancePlanRework", settings=REPORT_DEPTH_SETTINGS)
+growth_plan_reviser_agent = _make_agent(GrowthPlan, GROWTH_PLAN_REWORK_PROMPT, model=FINAL_MODEL, name="GrowthPlanRework", settings=REPORT_DEPTH_SETTINGS)
+investor_plan_reviser_agent = _make_agent(InvestorPlan, INVESTOR_PLAN_REWORK_PROMPT, model=FINAL_MODEL, name="InvestorPlanRework", settings=REPORT_DEPTH_SETTINGS)
 
 # --- Naming ---
 # name_router_agent classifies the founder's raw answer to "what would you
@@ -663,15 +678,9 @@ accessibility_agent = _make_agent(AccessibilityReview, ACCESSIBILITY_AGENT_PROMP
 ui_review_agent = _make_agent(UIReview, UI_REVIEW_PROMPT, model=AGENT_MODEL)
 ui_report_agent = _make_agent(UIPlan, UI_REPORT_PROMPT, model=AGENT_MODEL)
 
-# Same CHEAP_MODEL as everything else now (see the model-routing block
-# above) — this is the one agent most likely to show that model's weaker
-# capability in practice, since a weaker model producing subtly malformed
-# markup is a real, visible failure, not just lower-quality prose. Watch
-# rendered_pages.is_valid on real runs; if malformed markup shows up
-# often, this is the one call site worth exempting back onto a pricier
-# model even at the cost of breaking the "everything ≤$0.50/1M" rule.
-# HTML_GENERATION_SETTINGS gives it a much larger ceiling than the shared
-# default 16384, since it emits several complete self-contained HTML
-# documents in one call.
+# Already on FINAL_MODEL (the top tier — see the model-routing block
+# above), so no separate upgrade needed here. HTML_GENERATION_SETTINGS
+# gives it a much larger ceiling than the shared default 16384, since it
+# emits several complete self-contained HTML documents in one call.
 HTML_GENERATION_SETTINGS = ModelSettings(max_tokens=32768)
 html_generator_agent = _make_agent(RenderedPages, HTML_GENERATION_PROMPT, model=FINAL_MODEL, settings=HTML_GENERATION_SETTINGS)

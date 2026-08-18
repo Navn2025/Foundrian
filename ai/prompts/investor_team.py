@@ -429,7 +429,7 @@ Produce an InvestorPlan:
 - term_sheet_notes: from the Term Sheet Analysis — the disclaimer must
   carry through, never dropped.
 
-This plan should read as a substantive report of 3+ printed pages.
+This plan should read as a substantive report of 5 printed pages.
 investment_readiness, funding_requirement, valuation_range,
 executive_summary, funding_story, due_diligence_status,
 cap_table_summary, term_sheet_notes, and summary should each be several

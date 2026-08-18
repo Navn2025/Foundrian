@@ -377,7 +377,7 @@ Flow, Funding, Profitability, Risk, and the Review.
 Produce a FinancePlan: a cost model, revenue model, pricing strategy,
 funding requirements, and financial projections.
 
-This plan should read as a substantive report of 3+ printed pages.
+This plan should read as a substantive report of 5 printed pages.
 revenue_model, pricing_strategy, funding_requirements,
 financial_projections, and summary should each be several paragraphs of
 real financial analysis — the actual numbers from the upstream analyses,
